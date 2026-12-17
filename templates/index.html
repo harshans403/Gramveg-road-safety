@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GramVeg — Rural Highway &amp; Crossing Safety PoC</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">THEME 1 · SAFER SPEEDS</span>
+      <h1>GramVeg <span>Rural Highway &amp; Blind-Curve Safety Node</span></h1>
+    </div>
+    <div class="meta-pills">
+      <span class="pill">Node: OD-NH16-KHORDA-04</span>
+      <span class="pill pill-accent" id="bom-pill">Est. BOM: ₹9,050 / site</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Controls -->
+    <section class="panel controls">
+      <h2>1. Field &amp; Hazard Simulator</h2>
+
+      <label>Road Geometry
+        <select id="scenario">
+          <option value="village_crossing">Village Median Opening (NH Corridor)</option>
+          <option value="blind_curve">Rural Blind Curve &amp; Embankment</option>
+          <option value="school_zone">Rural Highway School Crossing</option>
+        </select>
+      </label>
+
+      <label>Weather &amp; Visibility Condition
+        <select id="weather">
+          <option value="dry_day">Dry Daylight (μ=0.38)</option>
+          <option value="night_glare">Night — High-Beam Glare (μ=0.36)</option>
+          <option value="light_rain">Light Rain — Wet Asphalt (μ=0.27)</option>
+          <option value="heavy_monsoon">Heavy Monsoon — Standing Water (μ=0.20)</option>
+          <option value="dense_fog">Dense Winter Fog (μ=0.30)</option>
+        </select>
+      </label>
+
+      <label>Approaching Vehicle Class
+        <select id="vehicle-class">
+          <option value="bus_truck">Heavy Bus / Truck</option>
+          <option value="car_suv" selected>Car / SUV</option>
+          <option value="two_wheeler">Two-Wheeler</option>
+          <option value="tractor_slow">Tractor / Rural Carrier</option>
+        </select>
+      </label>
+
+      <label>Approach Speed: <strong id="speed-val">78</strong> km/h
+        <input type="range" id="speed-slider" min="20" max="120" value="78" />
+      </label>
+
+      <div class="toggles">
+        <label class="check"><input type="checkbox" id="crossing-occupied" checked /> Vulnerable user in crossing (pedestrian / 2W)</label>
+        <label class="check"><input type="checkbox" id="oncoming-heavy" /> Oncoming heavy vehicle on blind curve</label>
+        <label class="check"><input type="checkbox" id="dual-gate-fault" /> Simulate Dual-Gate fault (Vision-only stress test)</label>
+      </div>
+
+      <div class="presets">
+        <button type="button" class="btn-secondary" data-preset="safe_day">Safe Car (42 km/h)</button>
+        <button type="button" class="btn-secondary" data-preset="monsoon_truck">Monsoon Truck (76 km/h)</button>
+        <button type="button" class="btn-secondary" data-preset="night_glare">Night Glare + Crossing (85 km/h)</button>
+        <button type="button" class="btn-secondary" data-preset="blind_curve">Blind Curve Conflict</button>
+      </div>
+
+      <button type="button" id="run-probe-btn" class="btn-primary">Run Live OpenCV + Physics Probe</button>
+
+      <div class="warning-box" id="warnings-box">
+        <strong>System Diagnostics:</strong> Ready.
+      </div>
+    </section>
+
+    <!-- Center Live Visualization -->
+    <section class="panel stage">
+      <div class="stage-header">
+        <h2>2. Real-Time Stopping Envelope &amp; Roadside Deterrence</h2>
+        <span class="status-chip" id="alert-chip">CLEAR</span>
+      </div>
+
+      <canvas id="corridor-canvas" width="760" height="240"></canvas>
+
+      <div class="deterrence-row">
+        <div class="led-gantry">
+          <div class="led-title">UPSTREAM SOLAR LED MATRIX (140m BEFORE CROSSING)</div>
+          <div class="led-screen" id="led-screen">
+            <div id="led-line1">LIMIT 50 KM/H</div>
+            <div id="led-line2">DRY DAYLIGHT</div>
+          </div>
+        </div>
+        <div class="refuge-beacon" id="refuge-beacon">
+          <div class="beacon-dot" id="beacon-dot"></div>
+          <div>
+            <strong>Crossing Refuge Beacon</strong>
+            <div id="beacon-state">Standby</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric"><span>Fused Speed</span><strong id="m-fused">--</strong><small id="m-ci">± -- km/h</small></div>
+        <div class="metric"><span>Dynamic Safe Limit</span><strong id="m-safe">--</strong><small id="m-avail">Sight: -- m</small></div>
+        <div class="metric"><span>Stopping Dist (SSD)</span><strong id="m-ssd">--</strong><small id="m-margin">Margin: -- m</small></div>
+        <div class="metric"><span>Sensor Weights</span><strong id="m-weights">--</strong><small id="m-enforce">Enforcement: --</small></div>
+      </div>
+
+      <div class="cv-row">
+        <div class="cv-image-wrap">
+          <h3>Live OpenCV Homography Frame (Synthetic Calibrated Feed)</h3>
+          <img id="cv-frame" alt="OpenCV annotated road frame" />
+        </div>
+        <div class="cv-stats">
+          <h3>Vision &amp; Evidence Telemetry</h3>
+          <ul id="cv-telemetry">
+            <li>Run a probe to inspect OpenCV tracking, glare fraction, and SHA-256 evidence status.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Benchmark & Deployment -->
+    <section class="panel bottom-full">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="benchmark">Honest Multi-Weather Accuracy &amp; Failure Audit</button>
+        <button type="button" class="tab" data-tab="events">Tamper-Evident Audit Log</button>
+        <button type="button" class="tab" data-tab="deployment">Real-World BOM &amp; Pilot Plan (Odisha / NHAI)</button>
+      </div>
+
+      <div class="tab-pane active" id="tab-benchmark">
+        <div class="bench-head">
+          <p id="bench-summary">Loading reproducible multi-condition evaluation...</p>
+          <button type="button" id="refresh-bench-btn" class="btn-secondary">Re-run Benchmark</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Condition</th>
+                <th>Fused MAE (km/h)</th>
+                <th>Vision-Only MAE</th>
+                <th>Vision Dropout %</th>
+                <th>Avg Vision Q</th>
+                <th>Hazard Recall %</th>
+                <th>False e-Challan %</th>
+                <th>Documented Failure Mode</th>
+              </tr>
+            </thead>
+            <tbody id="bench-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-events">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Alert</th>
+                <th>Scenario / Weather</th>
+                <th>Fused Speed</th>
+                <th>Safe Limit</th>
+                <th>SSD / Margin</th>
+                <th>e-Challan Eligible</th>
+                <th>SHA-256 Evidence / Skip Reason</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-deployment">
+        <div class="deploy-grid">
+          <div>
+            <h3>Per-Node Hardware BOM (Solar Off-Grid)</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Component</th><th>Est. Cost (INR)</th><th>Role</th></tr></thead>
+                <tbody id="bom-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="deploy-notes">
+            <h3>Who Deploys &amp; Sustains Post-Pilot</h3>
+            <ul>
+              <li><strong>Deploying Agencies:</strong> NHAI Regional Office (Bhubaneswar), Odisha Works Department (State Highways), and District Road Safety Committees (DRSC) with State Traffic Police.</li>
+              <li><strong>Target Sites:</strong> Top 50 blackspot village median openings &amp; blind curves on NH-16, NH-55, and SH corridors (where static 40 km/h signs fail).</li>
+              <li><strong>Local-First Resilience:</strong> Safety warnings (LED matrix + crossing refuge strobe) execute offline at &lt;40 ms latency on-node; 4G/LoRaWAN is only for periodic enforcement sync &amp; health pings.</li>
+              <li><strong>Post-Pilot O&amp;M (~₹1,800/node/year):</strong> Quarterly solar/lens wipe by Gram Panchayat road-safety volunteers or highway patrol + annual piezo/IR alignment check.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
